@@ -1,0 +1,4 @@
+# Optional heavy ML engines (local or Docker deployments)
+# Excluded from Vercel requirements.txt to stay lean and avoid CmdStan build timeouts.
+prophet>=1.1.5
+xgboost>=2.0.0

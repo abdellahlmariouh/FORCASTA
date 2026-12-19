@@ -1,0 +1,28 @@
+# Python & Virtual Environments
+.venv/
+venv/
+ENV/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# OS & IDE
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.lnk
+
+# Large dumps or local logs
+structure.txt
+*.log
+
+# Sensitive or local SQLite backups & runtime project data
+*.sqlite3-journal
+*.db-journal
+data_storage/
+database/*.db
+.vercel/

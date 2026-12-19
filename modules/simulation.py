@@ -12,6 +12,7 @@ import pandas as pd
 from sklearn.linear_model import Ridge
 from sklearn.ensemble import RandomForestRegressor
 from statsmodels.tsa.statespace.sarimax import SARIMAX
+from statsmodels.tsa.holtwinters import ExponentialSmoothing
 
 warnings.filterwarnings("ignore")
 
@@ -44,9 +45,10 @@ def build_future_dates(last_date, horizon, freq="D"):
     """
     last_date = pd.to_datetime(last_date)
     
-    if freq == "M":
-        # Fin de mois
-        return pd.date_range(start=last_date + pd.DateOffset(days=1), periods=horizon, freq="ME")
+    if freq in ["M", "MS"]:
+        # Mensuel (fin ou début de mois)
+        target_freq = "MS" if freq == "MS" else "ME"
+        return pd.date_range(start=last_date + pd.DateOffset(days=1), periods=horizon, freq=target_freq)
     elif freq == "W":
         # Hebdomadaire (même jour de semaine)
         return pd.date_range(start=last_date + pd.DateOffset(days=7), periods=horizon, freq="W")
@@ -76,7 +78,7 @@ def refit_and_forecast(model_name, df, horizon, freq=None):
 
     # Détection automatique de la fréquence si non fournie ou incompatible
     detected_freq = infer_freq(dates)
-    if freq is None or freq not in ["D", "W", "M"]:
+    if freq is None or freq not in ["D", "W", "M", "MS"]:
         freq = detected_freq
 
     future_dates = build_future_dates(last_date, horizon, freq)
@@ -187,6 +189,34 @@ def refit_and_forecast(model_name, df, horizon, freq=None):
 
         except Exception as e:
             print(f"Erreur forecast Prophet: {e}")
+            return refit_and_forecast("Random Forest", df, horizon, freq)
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # D. Exponential Smoothing (ETS / Holt-Winters)
+    # ─────────────────────────────────────────────────────────────────────────
+    elif model_name == "ETS":
+        try:
+            if freq in ["M", "MS"]:
+                s = 12 if n >= 24 else 0
+            elif freq == "W":
+                s = 4 if n >= 12 else 0
+            else:
+                s = 7 if n >= 21 else 0
+
+            seasonal = "add" if s > 0 else None
+            m = ExponentialSmoothing(
+                y,
+                trend="add",
+                seasonal=seasonal,
+                seasonal_periods=s if s > 0 else None,
+                initialization_method="estimated"
+            )
+            fit = m.fit()
+            preds = np.clip(fit.forecast(horizon), a_min=0, a_max=None)
+            forecast_df["Baseline_Sales"] = np.round(preds, 2)
+            return forecast_df
+        except Exception as e:
+            print(f"Erreur forecast ETS: {e}")
             return refit_and_forecast("Random Forest", df, horizon, freq)
 
     # Modèle inconnu -> fallback RF

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FORCASTA — Sales Forecasting Platform</title>
+  <meta name="description" content="Plateforme modulaire de prévision des ventes et d'analyse de séries temporelles.">
+  <link rel="icon" type="image/png" href="/static/images/logo_forcasta_thumb.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <!-- Plotly.js for interactive forecasting visualizations -->
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+</head>
+<body>
+
+  <!-- Ambient subtle brand glow -->
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════════ -->
+  <!-- TOP HEADER (STICKY GLASSMORPHIC) -->
+  <!-- ═══════════════════════════════════════════════════════════════════════ -->
+  <header class="forcasta-header">
+    <div class="header-left">
+      <button id="mobile-menu-btn" class="icon-btn mobile-only" onclick="App.toggleSidebar()" aria-label="Menu" style="display: none;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+
+      <a href="#home" id="logo-home-link" class="forcasta-brand" onclick="App.goHome(event)" title="FORCASTA">
+        <img src="/static/images/logo_forcasta_thumb.png" alt="FORCASTA Logo" class="forcasta-logo-img">
+        <div class="forcasta-brand-text">
+          <h1 data-i18n="app_name">FORCASTA</h1>
+          <p data-i18n="sidebar_brand_sub">Sales Forecasting App</p>
+        </div>
+      </a>
+
+      <div class="header-breadcrumb" id="header-breadcrumb" style="display: none;">
+        <span class="breadcrumb-sep">/</span>
+        <span id="header-project-pill" class="breadcrumb-project" style="display: none;">
+          <span class="status-dot"></span>
+          <span id="header-project-name"></span>
+        </span>
+        <span id="header-step-pill" class="badge badge-mint" style="display: none;"></span>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <span id="header-runtime-pill" class="badge badge-warning" style="display: none;" title="Stockage temporaire serverless">
+        <span class="pulse-dot amber"></span>
+        <span data-i18n="runtime_ephemeral_short">Mode Serverless</span>
+      </span>
+
+      <span id="header-user-pill" class="badge-pill" style="display: none;"></span>
+      <span id="header-admin-pill" class="badge badge-admin" style="display: none;">ADMIN</span>
+
+      <button id="header-home-btn" class="badge-pill badge-pill-interactive badge-pill-home" onclick="App.goHome(event)" style="display: none;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10"/></svg>
+        <span data-i18n="back_home_short">Accueil</span>
+      </button>
+
+      <button id="theme-toggle-btn" class="badge-pill badge-pill-interactive" onclick="App.toggleTheme()" title="Basculer le thème">
+        Sombre
+      </button>
+
+      <button id="lang-toggle-btn" class="badge-pill badge-pill-interactive lang-pill" onclick="App.toggleLang()" title="Changer de langue">
+        EN
+      </button>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════════════════════════════════════ -->
+  <!-- APP CONTAINER (SIDEBAR + MAIN VIEWPORT) -->
+  <!-- ═══════════════════════════════════════════════════════════════════════ -->
+  <div class="app-container">
+    <div id="sidebar-backdrop" class="sidebar-backdrop" onclick="App.closeSidebar()"></div>
+
+    <aside id="app-sidebar" class="sidebar" style="display: none;">
+      <div class="sidebar-project-card" id="sidebar-project-badge">
+        <div class="sidebar-project-label" data-i18n="active_project">Projet Actif</div>
+        <div id="sidebar-project-name" class="sidebar-project-name"></div>
+        <div class="sidebar-progress">
+          <div class="sidebar-progress-track">
+            <div class="sidebar-progress-fill" id="sidebar-progress-fill" style="width: 0%;"></div>
+          </div>
+          <span class="sidebar-progress-text" id="sidebar-progress-text">0/6</span>
+        </div>
+      </div>
+
+      <div class="sidebar-group">
+        <div class="sidebar-section-title" data-i18n="modular_workflow">Workflow Modulaire</div>
+        <nav class="sidebar-nav" id="sidebar-nav">
+          <a class="nav-link" id="nav-workspace" onclick="App.navigateTo('workspace')">
+            <span class="nav-icon" data-icon="grid"></span>
+            <span class="nav-label" data-i18n="workspace_pill">Espace de Travail</span>
+          </a>
+          <a class="nav-link" id="nav-m1" onclick="App.navigateTo('m1')">
+            <span class="nav-step">01</span>
+            <span class="nav-label" data-i18n="m1_short">Ingestion & Nettoyage</span>
+            <span class="nav-check" id="check-m1"></span>
+          </a>
+          <a class="nav-link" id="nav-m2" onclick="App.navigateTo('m2')">
+            <span class="nav-step">02</span>
+            <span class="nav-label" data-i18n="m2_short">Feature Engineering</span>
+            <span class="nav-check" id="check-m2"></span>
+          </a>
+          <a class="nav-link" id="nav-m3" onclick="App.navigateTo('m3')">
+            <span class="nav-step">03</span>
+            <span class="nav-label" data-i18n="m3_short">Analyse Historique</span>
+            <span class="nav-check" id="check-m3"></span>
+          </a>
+          <a class="nav-link" id="nav-m4" onclick="App.navigateTo('m4')">
+            <span class="nav-step">04</span>
+            <span class="nav-label" data-i18n="m4_short">Modélisation & Champion</span>
+            <span class="nav-check" id="check-m4"></span>
+          </a>
+          <a class="nav-link" id="nav-m5" onclick="App.navigateTo('m5')">
+            <span class="nav-step">05</span>
+            <span class="nav-label" data-i18n="m5_short">Simulation Prédictive</span>
+            <span class="nav-check" id="check-m5"></span>
+          </a>
+          <a class="nav-link" id="nav-m6" onclick="App.navigateTo('m6')">
+            <span class="nav-step">06</span>
+            <span class="nav-label" data-i18n="m6_short">Conseils & Export</span>
+            <span class="nav-check" id="check-m6"></span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="sidebar-group" id="sidebar-admin-section" style="display: none;">
+        <div class="sidebar-section-title admin-title" data-i18n="admin_zone_label">Administration</div>
+        <a class="nav-link nav-link-admin" id="nav-admin" onclick="App.navigateTo('admin')">
+          <span class="nav-icon" data-icon="shield"></span>
+          <span class="nav-label" data-i18n="admin_btn">Console Admin</span>
+        </a>
+      </div>
+
+      <div class="sidebar-footer-actions">
+        <button class="btn btn-secondary btn-sm btn-block" onclick="App.switchProject()">
+          <span class="btn-icon" data-icon="folder"></span>
+          <span data-i18n="projects_btn">Mes Projets</span>
+        </button>
+        <button class="btn btn-ghost btn-sm btn-block" onclick="App.logout()">
+          <span class="btn-icon" data-icon="logout"></span>
+          <span data-i18n="logout_btn">Déconnexion</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main-content" id="main-viewport">
+      <!-- Views dynamically rendered by app.js -->
+    </main>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════════ -->
+  <!-- FOOTER -->
+  <!-- ═══════════════════════════════════════════════════════════════════════ -->
+  <footer class="forcasta-footer">
+    <div class="forcasta-footer-brand">
+      <img src="/static/images/logo_forcasta_thumb.png" alt="FORCASTA" class="footer-logo">
+      <span data-i18n="footer_brand">FORCASTA © 2026</span>
+      <span class="footer-version">v2.1</span>
+    </div>
+    <div class="forcasta-footer-rights" data-i18n="footer_text">
+      Tous les droits sont réservés — Abdellah Lmariouh
+    </div>
+  </footer>
+
+  <!-- Modal & Toast Containers -->
+  <div id="modal-root"></div>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Scripts -->
+  <script src="/static/js/i18n.js"></script>
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

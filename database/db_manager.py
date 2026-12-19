@@ -1,12 +1,43 @@
 import sqlite3
 import os
+import shutil
 import bcrypt
 
-DB_PATH = "database/sales_forecasting.db"
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
+
+if IS_VERCEL:
+    RUNTIME_DIR = os.environ.get("FORCASTA_RUNTIME_DIR", "/tmp/forcasta")
+    DEFAULT_DB_PATH = os.path.join(RUNTIME_DIR, "sales_forecasting.db")
+    DEFAULT_STORAGE_DIR = os.path.join(RUNTIME_DIR, "data_storage")
+else:
+    RUNTIME_DIR = BASE_DIR
+    DEFAULT_DB_PATH = os.path.join(BASE_DIR, "database", "sales_forecasting.db")
+    DEFAULT_STORAGE_DIR = os.path.join(BASE_DIR, "data_storage")
+
+DB_PATH = os.environ.get("FORCASTA_DB_PATH", DEFAULT_DB_PATH)
+DATA_STORAGE_DIR = os.environ.get("FORCASTA_DATA_DIR", DEFAULT_STORAGE_DIR)
+BUNDLED_DB_PATH = os.path.join(BASE_DIR, "database", "sales_forecasting.db")
+
+
+def _ensure_runtime_dirs():
+    """Creates writable database and storage directories (handles Vercel /tmp seeding)."""
+    db_dir = os.path.dirname(os.path.abspath(DB_PATH))
+    if db_dir:
+        os.makedirs(db_dir, exist_ok=True)
+    os.makedirs(DATA_STORAGE_DIR, exist_ok=True)
+
+    # On Vercel, seed /tmp DB from bundled DB if available on cold start
+    if IS_VERCEL and not os.path.exists(DB_PATH) and os.path.exists(BUNDLED_DB_PATH):
+        try:
+            shutil.copy2(BUNDLED_DB_PATH, DB_PATH)
+        except Exception:
+            pass
 
 
 def get_connection():
     """Returns a connection to the SQLite database."""
+    _ensure_runtime_dirs()
     conn = sqlite3.connect(DB_PATH, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     return conn
@@ -14,7 +45,7 @@ def get_connection():
 
 def init_db():
     """Initializes the database schema for users and projects."""
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    _ensure_runtime_dirs()
     with get_connection() as conn:
         cursor = conn.cursor()
 
@@ -97,7 +128,7 @@ def verify_password(plain_password, hashed_password):
 def get_password_hash(password):
     """Generates a bcrypt hash for a password (truncated to 72 bytes)."""
     pwd_bytes = str(password).encode("utf-8")[:72]
-    salt = bcrypt.gensalt(rounds=12)
+    salt = bcrypt.gensalt(rounds=10)
     return bcrypt.hashpw(pwd_bytes, salt).decode("utf-8")
 
 
@@ -162,13 +193,13 @@ def delete_project(project_id: int):
         cursor.execute("DELETE FROM projects WHERE id = ?", (project_id,))
         conn.commit()
 
-    # Clean up associated files in data_storage/
-    if os.path.exists("data_storage"):
+    # Clean up associated files in DATA_STORAGE_DIR
+    if os.path.exists(DATA_STORAGE_DIR):
         prefix = f"project_{project_id}"
-        for fname in os.listdir("data_storage"):
+        for fname in os.listdir(DATA_STORAGE_DIR):
             if fname.startswith(f"{prefix}_") or fname.startswith(f"{prefix}."):
                 try:
-                    os.remove(os.path.join("data_storage", fname))
+                    os.remove(os.path.join(DATA_STORAGE_DIR, fname))
                 except Exception:
                     pass
     return True
@@ -238,8 +269,8 @@ def delete_user(user_id: int):
         cursor.execute("SELECT id FROM projects WHERE user_id = ?", (user_id,))
         pids = [row["id"] for row in cursor.fetchall()]
         for pid in pids:
-            for suffix in ["_clean.csv", "_features.csv", "_report.xlsx"]:
-                fpath = f"data_storage/project_{pid}{suffix}"
+            for suffix in ["_raw.csv", "_clean.csv", "_features.csv", "_forecast.csv", "_meta.json", "_report.xlsx"]:
+                fpath = os.path.join(DATA_STORAGE_DIR, f"project_{pid}{suffix}")
                 if os.path.exists(fpath):
                     try:
                         os.remove(fpath)
@@ -266,12 +297,13 @@ def get_all_projects_admin():
 
 def get_db_stats():
     """Returns database size, record counts, and storage metrics."""
+    _ensure_runtime_dirs()
     db_size = os.path.getsize(DB_PATH) if os.path.exists(DB_PATH) else 0
     storage_files = 0
     storage_size = 0
-    if os.path.exists("data_storage"):
-        for f in os.listdir("data_storage"):
-            fp = os.path.join("data_storage", f)
+    if os.path.exists(DATA_STORAGE_DIR):
+        for f in os.listdir(DATA_STORAGE_DIR):
+            fp = os.path.join(DATA_STORAGE_DIR, f)
             if os.path.isfile(fp):
                 storage_files += 1
                 storage_size += os.path.getsize(fp)
@@ -292,8 +324,13 @@ def get_db_stats():
         "db_size_formatted": f"{db_size / 1024:.1f} KB" if db_size < 1024*1024 else f"{db_size / (1024*1024):.2f} MB",
         "user_count": user_count,
         "project_count": project_count,
+        "total_users": user_count,
+        "total_projects": project_count,
+        "sqlite_version": f"SQLite {sqlite3.sqlite_version}",
         "storage_files": storage_files,
         "storage_size_formatted": f"{storage_size / 1024:.1f} KB" if storage_size < 1024*1024 else f"{storage_size / (1024*1024):.2f} MB",
+        "storage_mode": "vercel-tmp" if IS_VERCEL else "local",
+        "persistent_storage": not IS_VERCEL,
         "sqlite_pages": page_count,
         "sqlite_page_size": page_size,
     }
@@ -324,9 +361,9 @@ def reset_all_users_and_create_admin(admin_username="admin", admin_password="adm
             pass
         conn.commit()
 
-    if os.path.exists("data_storage"):
-        for f in os.listdir("data_storage"):
-            fp = os.path.join("data_storage", f)
+    if os.path.exists(DATA_STORAGE_DIR):
+        for f in os.listdir(DATA_STORAGE_DIR):
+            fp = os.path.join(DATA_STORAGE_DIR, f)
             if os.path.isfile(fp):
                 try:
                     os.remove(fp)

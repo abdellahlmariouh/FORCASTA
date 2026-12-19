@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{.venv/**,venv/**,data_storage/**,__pycache__/**,**/*.pyc,logo_forcasta.jpg,static/images/logo_forcasta.jpg,My Projects - Shortcut.lnk,structure.txt,*.bat,Dockerfile,project.md,agents.md}"
+    }
+  },
+  "routes": [
+    {
+      "src": "/static/(.*)",
+      "dest": "/api/index.py"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/api/index.py"
+    }
+  ]
+}
