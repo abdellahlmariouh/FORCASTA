@@ -304,13 +304,7 @@ const App = {
   },
 
   runtimeNoticeHtml() {
-    if (this.state.health.persistent_storage !== false) return "";
-    return `
-      <div class="notice-banner">
-        ${ICONS.alert}
-        <span>${t("runtime_ephemeral_notice")}</span>
-      </div>
-    `;
+    return "";
   },
 
   // ═════════════════════════════════════════════════════════════════════════
